@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LockSense | Deadlock Prediction</title>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <style>
+        body {
+            margin: 0;
+            font-family: 'Poppins', sans-serif;
+            background: linear-gradient(to right, #0f2027, #203a43, #2c5364);
+            color: white;
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh;
+        }
+        .main-content {
+            flex: 1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        /* ---------- Main container ---------- */
+        .container {
+            background: rgba(0, 0, 0, 0.6);
+            padding: 40px;
+            border-radius: 20px;
+            width: 100%;
+            max-width: 600px;
+            text-align: center;
+        }
+        h1, h2 {
+            color: #00d4ff;
+            margin-bottom: 15px;
+        }
+        button {
+            padding: 12px 25px;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            background: #00d4ff;
+            color: #001219;
+            font-weight: 600;
+            margin-top: 15px;
+            transition: transform 0.2s;
+        }
+
+        button:hover {
+            transform: scale(1.05);
+        }
+        /* ---------- Input fields and select ---------- */
+        input[type=file], select {
+            width: 100%;
+            padding: 10px;
+            margin: 8px 0 15px 0; /* align better with labels */
+            border-radius: 8px;
+            border: none;
+            font-size: 1rem;
+        }
+        label {
+            display: block;
+            text-align: left;
+            font-weight: 500;
+            margin-top: 10px;
+            margin-bottom: 5px;
+        }
+
+        /* ---------- Results box ---------- */
+        .result-box {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 20px;
+            margin-top: 20px;
+            border-radius: 12px;
+            text-align: left;
+        }
+
+        /* ---------- Prediction color coding ---------- */
+        .deadlock {
+            color: #ff6b6b;
+            font-weight: bold;
+        }
+        .no-deadlock {
+            color: #2ecc71;
+            font-weight: bold;
+        }
+
+        /* ---------- Footer ---------- */
+        footer {
+            text-align: center;
+            padding: 15px 10px;
+            font-size: 0.9rem;
+            color: #6c8aa3;
+            background: rgba(0,0,0,0.4);
+        }
+
+        /* ---------- Loader spinner ---------- */
+        .loader {
+            display: none;
+            margin: 20px auto;
+            border: 4px solid rgba(255, 255, 255, 0.2);
+            border-top: 4px solid #00d4ff;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="main-content">
+
+        <!-- Welcome Screen -->
+        <div class="container" id="welcome">
+            <h1>Welcome to LockSense</h1>
+            <p>AI-based Deadlock Prediction System</p>
+            <button onclick="showDashboard()">Let's Start</button>
+        </div>
+
+        <!-- Dashboard Screen -->
+        <div class="container" id="dashboard" style="display:none;">
+            <h2>Deadlock Detection Dashboard</h2>
+
+            <!-- Upload CSV -->
+            <label for="csvFile">Upload CSV file:</label>
+            <input type="file" id="csvFile" accept=".csv">
+
+            <!-- Select model -->
+            <label for="modelChoice">Choose Model:</label>
+            <select id="modelChoice">
+                <option value="">--Select Model--</option>
+                <option value="decision_tree">Decision Tree</option>
+                <option value="random_forest">Random Forest</option>
+                <option value="logistic_regression">Logistic Regression</option>
+            </select>
+
+            <!-- Predict button -->
+            <button onclick="predictDeadlock()">Predict Deadlock</button>
+
+            <!-- Loader spinner -->
+            <div class="loader" id="loader"></div>
+        </div>
+
+        <!-- Results Screen -->
+        <div class="container" id="result" style="display:none;">
+            <h2>Prediction Results</h2>
+
+            <!-- Metrics -->
+            <div class="result-box">
+                <strong>Prediction:</strong> <span id="prediction"></span><br>
+                <strong>Accuracy:</strong> <span id="accuracy"></span>%<br>
+                <strong>Precision:</strong> <span id="precision"></span>%<br>
+                <strong>Recall:</strong> <span id="recall"></span>%<br>
+                <strong>F1 Score:</strong> <span id="f1"></span>%<br>
+            </div>
+
+            <!-- ROC Curve -->
+            <div class="result-box">
+                <img id="rocImage" src="" alt="ROC Curve" style="width:100%; border-radius:10px;">
+            </div>
+
+            <button onclick="backDashboard()">Back</button>
+        </div>
+
+    </div>
+
+    <footer>© LockSense : Deadlock Prediction using ML</footer>
+    <script>
+        // Show dashboard from welcome screen
+        function showDashboard() {
+            document.getElementById("welcome").style.display = "none";
+            document.getElementById("dashboard").style.display = "block";
+            document.getElementById("result").style.display = "none";
+        }
+
+        // Go back to dashboard from results screen
+        function backDashboard() {
+            document.getElementById("welcome").style.display = "none";
+            document.getElementById("dashboard").style.display = "block";
+            document.getElementById("result").style.display = "none";
+        }
+
+        // Predict deadlock
+        async function predictDeadlock() {
+            const fileInput = document.getElementById("csvFile");
+            const modelChoice = document.getElementById("modelChoice").value;
+
+            // Input validation
+            if (!fileInput.files.length) { 
+                alert("Please upload a CSV file first!"); 
+                return; 
+            }
+            if (!modelChoice) { 
+                alert("Please select a model!"); 
+                return; 
+            }
+
+            // Show loader
+            const loader = document.getElementById("loader");
+            loader.style.display = "block";
+
+            const formData = new FormData();
+            formData.append("file", fileInput.files[0]);
+            formData.append("model_choice", modelChoice);
+
+            try {
+                const response = await fetch("http://127.0.0.1:8000/predict/", {
+                    method: "POST",
+                    body: formData
+                });
+
+                // Check HTTP response
+                if (!response.ok) {
+                    const errorData = await response.json();
+                    loader.style.display = "none";
+                    alert("Error: " + (errorData.error || "Unknown error"));
+                    return;
+                }
+
+                const data = await response.json();
+                loader.style.display = "none";
+
+                // Show results
+                document.getElementById("dashboard").style.display = "none";
+                document.getElementById("result").style.display = "block";
+
+                document.getElementById("prediction").textContent = data.prediction;
+                document.getElementById("prediction").className = data.prediction.includes("Deadlock") ? "deadlock" : "no-deadlock";
+
+                document.getElementById("accuracy").textContent = data.accuracy;
+                document.getElementById("precision").textContent = data.precision;
+                document.getElementById("recall").textContent = data.recall;
+                document.getElementById("f1").textContent = data.f1;
+
+                document.getElementById("rocImage").src = data.roc_curve;
+
+            } catch (err) {
+                loader.style.display = "none";
+                alert("Prediction failed! Check console for details.");
+                console.error(err);
+            }
+        }
+    </script>
+</body>
+</html>
